@@ -262,7 +262,6 @@
       if (!isReport) renderMemberEditList();
     }
 
-    // 1. 명단 불러오기 (기기 캐시 우선 표시 → 서버 최신 명단 동기화)
     async function loadMembersFromServer() {
       const statusEl = document.getElementById("member-sync-status");
 
@@ -355,7 +354,6 @@
       return list;
     }
 
-    // 명단 수정 리스트 (oninput 즉시 반영)
     function renderMemberEditList() {
       const container = document.getElementById("member-edit-list");
       container.innerHTML = members.map((name, idx) => `
@@ -383,7 +381,6 @@
       renderMemberEditList();
     }
 
-    // 명단 저장 (화면 입력칸 강제 수집 + 기기 캐시 저장 + 서버 동기화)
     async function saveMembersToServer() {
       const btn = document.getElementById("save-members-btn");
       btn.disabled = true;
@@ -426,7 +423,6 @@
       }
     }
 
-    // 2. GPS 위치 감지 → 카카오 API 우선 조회 + 실패 시 무료 지도 API 자동 백업
     function detectLocation() {
       const statusEl = document.getElementById("location-status");
       const chipsEl = document.getElementById("location-chips");
@@ -547,7 +543,6 @@
       updatePreview();
     }
 
-    // 3. 날짜 및 시간 (누적 차감 방식)
     function initDateTime() {
       const now = new Date();
       const yyyy = now.getFullYear();
@@ -584,7 +579,6 @@
       updatePreview();
     }
 
-    // 4. 판매 대수
     function toggleProduct(code) {
       const checked = document.getElementById(`chk-${code}`).checked;
       salesState[code].checked = checked;
@@ -700,10 +694,12 @@
 
       const formattedText = buildFormattedText();
 
+      // 1) 클립보드에 양식 텍스트 자동 복사
       try {
         await navigator.clipboard.writeText(formattedText);
       } catch (e) {}
 
+      // 2) 구글 시트에 백그라운드 저장
       if (GAS_API_URL && GAS_API_URL.startsWith("https://script.google.com")) {
         const salesSummary = formattedText.split("\n")[4].replace("- 결과: ", "");
         const timeRange = formattedText.split("\n")[2].replace("- 일시: ", "");
@@ -722,20 +718,19 @@
         }).catch(() => {});
       }
 
-      if (navigator.share) {
+      // 3) 사진이 있고 모바일 공유 시트 지원 시: 사진+텍스트 함께 카톡으로 넘기기
+      if (selectedFiles.length > 0 && navigator.share && navigator.canShare && navigator.canShare({ files: selectedFiles })) {
         try {
-          const shareData = { text: formattedText };
-          if (selectedFiles.length > 0 && navigator.canShare && navigator.canShare({ files: selectedFiles })) {
-            shareData.files = selectedFiles;
-          }
-          await navigator.share(shareData);
+          await navigator.share({ text: formattedText, files: selectedFiles });
           return;
         } catch (err) {
           if (err.name === "AbortError") return;
         }
       }
 
-      alert("📋 양식이 복사되었습니다!\n카카오톡 채팅방에 붙여넣기 후 사진을 첨부해 전송해주세요.");
+      // 4) 사진이 없거나 공유 시트 미지원 시: 카카오톡 앱 바로 열기
+      alert("📋 보고 양식이 복사되었습니다! 카카오톡이 열리면 붙여넣기 해주세요.");
+      window.location.href = "kakaotalk://";
     }
 
     function escapeHtml(str) {
