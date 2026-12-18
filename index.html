@@ -10,7 +10,7 @@
     body { font-family: 'Pretendard', sans-serif; background-color: #f1f5f9; -webkit-tap-highlight-color: transparent; }
   </style>
 </head>
-<body class="text-slate-800 pb-28">
+<body class="text-slate-800 pb-36">
 
   <script>
     // ================= [설정 영역] =================
@@ -223,12 +223,20 @@
     </section>
   </main>
 
-  <!-- 하단 고정 전송 버튼 -->
+  <!-- 하단 고정 전송 버튼 + 카톡 직접 열기 보험 버튼 -->
   <div id="bottom-bar" class="fixed bottom-0 left-0 right-0 bg-white border-t border-slate-200 p-3 z-40">
-    <div class="max-w-lg mx-auto flex gap-2">
-      <button type="button" id="submit-btn" onclick="submitAndShare()" class="w-full py-3.5 bg-[#FEE500] hover:bg-[#fada0a] active:scale-[0.99] text-[#191919] font-extrabold text-sm rounded-2xl shadow-md flex items-center justify-center gap-2 transition">
-        <span>💬 작성 완료 및 카톡으로 올리기</span>
-      </button>
+    <div class="max-w-lg mx-auto space-y-2">
+      <div id="copy-toast" class="hidden text-center text-[11px] font-bold text-emerald-700 bg-emerald-50 border border-emerald-200 rounded-lg py-1">
+        ✅ 양식 복사 & 시트 저장 완료! (카톡이 안 열리면 아래 버튼을 누르세요)
+      </div>
+      <div class="flex gap-2">
+        <button type="button" id="submit-btn" onclick="submitAndShare()" class="flex-1 py-3.5 bg-[#FEE500] hover:bg-[#fada0a] active:scale-[0.99] text-[#191919] font-extrabold text-sm rounded-2xl shadow-md flex items-center justify-center gap-1.5 transition">
+          <span>💬 작성 완료 및 카톡 열기</span>
+        </button>
+        <a id="direct-kakao-link" href="kakaotalk://" class="px-4 py-3.5 bg-slate-800 hover:bg-slate-900 active:scale-[0.99] text-white font-bold text-xs rounded-2xl shadow-md flex items-center justify-center whitespace-nowrap transition">
+          📲 카톡만 열기
+        </a>
+      </div>
     </div>
   </div>
 
@@ -240,6 +248,11 @@
       loadMembersFromServer();
       detectLocation();
       updatePreview();
+
+      // 안드로이드 기기는 직접 터치 링크도 intent:// 스킴으로 자동 최적화
+      if (/android/i.test(navigator.userAgent)) {
+        document.getElementById("direct-kakao-link").href = "intent://#Intent;scheme=kakaotalk;package=com.kakao.talk;end";
+      }
 
       ["input-location", "input-date", "input-start-time", "input-end-time", "input-detail"].forEach(id => {
         document.getElementById(id).addEventListener("input", updatePreview);
@@ -683,7 +696,9 @@
     async function copyOnlyText() {
       const text = buildFormattedText();
       await navigator.clipboard.writeText(text);
-      alert("📋 보고 양식 텍스트가 복사되었습니다!");
+      const toast = document.getElementById("copy-toast");
+      toast.classList.remove("hidden");
+      setTimeout(() => toast.classList.add("hidden"), 4000);
     }
 
     async function submitAndShare() {
@@ -718,6 +733,9 @@
         }).catch(() => {});
       }
 
+      // 완료 안내 배너 표시
+      document.getElementById("copy-toast").classList.remove("hidden");
+
       // 3) 사진이 있고 모바일 공유 시트 지원 시: 사진+텍스트 함께 카톡으로 넘기기
       if (selectedFiles.length > 0 && navigator.share && navigator.canShare && navigator.canShare({ files: selectedFiles })) {
         try {
@@ -728,9 +746,13 @@
         }
       }
 
-      // 4) 사진이 없거나 공유 시트 미지원 시: 카카오톡 앱 바로 열기
-      alert("📋 보고 양식이 복사되었습니다! 카카오톡이 열리면 붙여넣기 해주세요.");
-      window.location.href = "kakaotalk://";
+      // 4) 사진이 없거나 공유 시트 미지원 시: 기기별 카톡 앱 바로 실행 (alert 없이 즉시 이동)
+      const isAndroid = /android/i.test(navigator.userAgent);
+      if (isAndroid) {
+        window.location.href = "intent://#Intent;scheme=kakaotalk;package=com.kakao.talk;end";
+      } else {
+        window.location.href = "kakaotalk://";
+      }
     }
 
     function escapeHtml(str) {
